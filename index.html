@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PULSEALPHA Signal Scanner AI</title>
+  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0b0e14;
+      color: #e6edf3;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 16px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #121722;
+      border: 1px solid #1f293a;
+      border-radius: 10px;
+      padding: 12px 18px;
+      margin-bottom: 16px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { font-size: 18px; font-weight: 700; letter-spacing: 0.4px; }
+    .brand span { color: #3b82f6; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .live-pill {
+      background: rgba(16, 185, 129, 0.14);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    button {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #1e293b; color: #cbd5e1; }
+    button.secondary:hover { background: #334155; }
+    button.danger { background: #991b1b; padding: 5px 10px; font-size: 12px; }
+    button.danger:hover { background: #b91c1c; }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .grid-lower {
+      display: grid;
+      grid-template-columns: 1fr 1.6fr;
+      gap: 16px;
+    }
+    @media (max-width: 980px) {
+      .grid-main, .grid-lower { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: #121722;
+      border: 1px solid #1f293a;
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+    .card-title { font-size: 15px; font-weight: 700; }
+    .signal-tag { color: #f59e0b; font-size: 12px; font-weight: 700; }
+
+    .stats-bar {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      background: #0d121c;
+      border: 1px solid #1b2434;
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .stats-bar strong { color: #e6edf3; }
+    #chart-container { width: 100%; height: 320px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      text-align: left;
+      padding: 9px 8px;
+      border-bottom: 1px solid #1d2636;
+    }
+    th { color: #94a3b8; font-weight: 600; font-size: 12px; }
+    .badge-buy {
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 11px;
+    }
+    .badge-sell {
+      background: rgba(239, 68, 68, 0.16);
+      color: #f87171;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 11px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    label { display: block; font-size: 12px; color: #94a3b8; margin-bottom: 4px; }
+    input, select {
+      width: 100%;
+      background: #0b0e14;
+      color: #e6edf3;
+      border: 1px solid #263248;
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+    .risk-output {
+      background: #0d121c;
+      border: 1px solid #1b2434;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      margin-top: 10px;
+      line-height: 1.6;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    .modal-card {
+      background: #121722;
+      border: 1px solid #25324a;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 400px;
+      padding: 20px;
+    }
+    .modal-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .auth-tabs button.active { background: #2563eb; color: #fff; }
+    .auth-tabs button:not(.active) { background: #1e293b; color: #94a3b8; }
+    .field { margin-bottom: 12px; }
+    .auth-error {
+      color: #f87171;
+      font-size: 12px;
+      min-height: 18px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">⚡ PULSE<span>ALPHA</span> signal scanner AI</div>
+    <div class="topbar-right">
+      <span class="live-pill">● STREAMING LIVE</span>
+      <span id="auth-user-label" style="font-size:13px; color:#93c5fd; display:none;"></span>
+      <button id="auth-open-btn" onclick="openAuthModal()">Login / Sign Up</button>
+      <button id="auth-logout-btn" class="secondary" onclick="logout()" style="display:none;">Log Out</button>
+    </div>
+  </header>
+
+  <section class="grid-main">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">BTC/USD Real-Time Execution Chart (1m)</span>
+        <span id="chart-signal-status" class="signal-tag">INITIALIZING...</span>
+      </div>
+      <div class="stats-bar">
+        <div>LAST PRICE: <strong id="stat-price">--</strong></div>
+        <div>24H VOL: <strong id="stat-vol">--</strong></div>
+        <div>ENGINE: <strong style="color:#3b82f6;">ACTIVE</strong></div>
+      </div>
+      <div id="chart-container"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">AlphaPulse AI Signal Scanner</span>
+        <button onclick="scanSignals()">Scan Now</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Setup</th>
+            <th>Action</th>
+            <th>Conf.</th>
+            <th>Target</th>
+          </tr>
+        </thead>
+        <tbody id="signals-body">
+          <tr>
+            <td colspan="5" style="text-align:center; color:#787b86;">Click "Scan Now" to run AI scan</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="grid-lower">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Risk &amp; Position Calculator</span>
+      </div>
+      <div class="form-grid">
+        <div>
+          <label for="risk-account">Account Size ($)</label>
+          <input id="risk-account" type="number" value="10000" step="100" />
+        </div>
+        <div>
+          <label for="risk-pct">Risk (%)</label>
+          <input id="risk-pct" type="number" value="1" step="0.1" />
+        </div>
+        <div>
+          <label for="risk-entry">Entry Price ($)</label>
+          <input id="risk-entry" type="number" value="68220" step="10" />
+        </div>
+        <div>
+          <label for="risk-stop">Stop Loss ($)</label>
+          <input id="risk-stop" type="number" value="67500" step="10" />
+        </div>
+      </div>
+      <button onclick="calculatePositionRisk()">Calculate Position</button>
+      <div id="risk-result" class="risk-output" style="display:none;"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Saved Strategy Backtests (SQLite)</span>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <select id="bt-symbol" style="width:auto;">
+            <option value="BTC/USD">BTC/USD</option>
+            <option value="ETH/USD">ETH/USD</option>
+            <option value="SOL/USD">SOL/USD</option>
+          </select>
+          <button onclick="runBacktest()">Run &amp; Save Backtest</button>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Symbol</th>
+            <th>Strategy</th>
+            <th>Win %</th>
+            <th>PF</th>
+            <th>Net PnL</th>
+            <th>Trades</th>
+            <th>Time</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="saved-backtests-table">
+          <tr>
+            <td colspan="9" style="text-align:center; color:#787b86;">Loading saved backtests...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Authentication Modal -->
+  <div id="auth-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-top">
+        <h3>Trader Account Access</h3>
+        <button class="secondary" onclick="closeAuthModal()">✕</button>
+      </div>
+      <div class="auth-tabs">
+        <button id="tab-login" type="button" onclick="switchAuthMode('login')">Login</button>
+        <button id="tab-signup" type="button" class="active" onclick="switchAuthMode('signup')">Sign Up</button>
+      </div>
+      <div class="field">
+        <label for="auth-username">Username or Email</label>
+        <input id="auth-username" type="text" placeholder="e.g. alphatrader" />
+      </div>
+      <div class="field">
+        <label for="auth-password">Password</label>
+        <input id="auth-password" type="password" placeholder="••••••••" />
+      </div>
+      <button id="auth-submit-btn" type="button" style="width:100%;" onclick="submitAuth()">Create Account</button>
+      <div id="auth-error" class="auth-error"></div>
+    </div>
+  </div>
+
+  <script>
+    let authMode = 'signup';
+    let candleSeries = null;
+
+    // --- Chart Initialization ---
+    function initChart() {
+      const container = document.getElementById('chart-container');
+      if (!container || typeof LightweightCharts === 'undefined') {
+        document.getElementById('chart-signal-status').innerText = 'LIVE FEED READY';
+        return;
+      }
+      const chart = LightweightCharts.createChart(container, {
+        width: container.clientWidth || 640,
+        height: 320,
+        layout: {
+          background: { color: '#0d121c' },
+          textColor: '#94a3b8',
+        },
+        grid: {
+          vertLines: { color: '#172030' },
+          horzLines: { color: '#172030' },
+        },
+        rightPriceScale: { borderColor: '#1f293a' },
+        timeScale: { borderColor: '#1f293a', timeVisible: true },
+      });
+
+      candleSeries = chart.addCandlestickSeries({
+        upColor: '#10b981',
+        downColor: '#ef4444',
+        borderVisible: false,
+        wickUpColor: '#10b981',
+        wickDownColor: '#ef4444',
+      });
+
+      window.addEventListener('resize', () => {
+        chart.applyOptions({ width: container.clientWidth || 640 });
+      });
+    }
+
+    async function loadHistory() {
+      try {
+        const res = await fetch('/api/history?symbol=BTC/USD&limit=80');
+        const data = await res.json();
+        if (data.last_price !== undefined) {
+          document.getElementById('stat-price').innerText = `$${Number(data.last_price).toLocaleString()}`;
+        }
+        if (data.volume_24h !== undefined) {
+          document.getElementById('stat-vol').innerText = Number(data.volume_24h).toFixed(2);
+        }
+        if (candleSeries && Array.isArray(data.candles) && data.candles.length > 0) {
+          candleSeries.setData(data.candles);
+        }
+        document.getElementById('chart-signal-status').innerText = 'SIGNAL: BULLISH MOMENTUM';
+      } catch (err) {
+        document.getElementById('chart-signal-status').innerText = 'LIVE STREAM';
+      }
+    }
+
+    function connectMarketStream() {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${window.location.host}/ws/market`);
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.last_price !== undefined) {
+            document.getElementById('stat-price').innerText = `$${Number(msg.last_price).toLocaleString()}`;
+          }
+          if (msg.volume_24h !== undefined) {
+            document.getElementById('stat-vol').innerText = Number(msg.volume_24h).toFixed(2);
+          }
+          if (msg.signal_label) {
+            document.getElementById('chart-signal-status').innerText = msg.signal_label;
+          }
+          if (candleSeries && msg.candle) {
+            candleSeries.update(msg.candle);
+          }
+        } catch (_) {}
+      };
+      ws.onclose = () => {
+        setTimeout(connectMarketStream, 3000);
+      };
+    }
+
+    // --- Signal Scanner ---
+    async function scanSignals() {
+      const tbody = document.getElementById('signals-body');
+      try {
+        const res = await fetch('/api/signals');
+        const data = await res.json();
+        const rows = (data.signals || []).map(s => {
+          const badgeClass = s.action === 'BUY' ? 'badge-buy' : 'badge-sell';
+          return `
+            <tr>
+              <td><strong>${s.symbol}</strong></td>
+              <td>${s.setup}</td>
+              <td><span class="${badgeClass}">${s.action}</span></td>
+              <td>${s.confidence}</td>
+              <td>${s.target}</td>
+            </tr>
+          `;
+        }).join('');
+        tbody.innerHTML = rows || '<tr><td colspan="5">No signals available</td></tr>';
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:#f87171;">Failed to load signals</td></tr>';
+      }
+    }
+
+    // --- Risk Calculator ---
+    async function calculatePositionRisk() {
+      const payload = {
+        account_size: parseFloat(document.getElementById('risk-account').value),
+        risk_percent: parseFloat(document.getElementById('risk-pct').value),
+        entry_price: parseFloat(document.getElementById('risk-entry').value),
+        stop_loss: parseFloat(document.getElementById('risk-stop').value),
+      };
+      const out = document.getElementById('risk-result');
+      out.style.display = 'block';
+      try {
+        const res = await fetch('/api/risk-calc', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          out.innerHTML = `<span style="color:#f87171;">${data.detail || 'Calculation error'}</span>`;
+          return;
+        }
+        out.innerHTML = `
+          Risk Amount: <strong>$${data.risk_amount}</strong><br />
+          Stop Distance: <strong>$${data.stop_distance}</strong><br />
+          Position Size: <strong>${data.position_size} units</strong> ($${data.position_value})
+        `;
+      } catch (err) {
+        out.innerHTML = `<span style="color:#f87171;">Error: ${err.message}</span>`;
+      }
+    }
+
+    // --- Backtests CRUD ---
+    function getAuthHeaders() {
+      const token = localStorage.getItem('pulse_token');
+      return token ? { Authorization: `Bearer ${token}` } : {};
+    }
+
+    async function runBacktest() {
+      const symbol = document.getElementById('bt-symbol').value;
+      const accountSize = parseFloat(document.getElementById('risk-account').value) || 10000;
+      try {
+        const res = await fetch('/api/backtests', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeaders(),
+          },
+          body: JSON.stringify({
+            symbol,
+            strategy: 'Liquidity Sweep + Momentum',
+            timeframe: '1m',
+            capital: accountSize,
+          }),
+        });
+        if (res.ok) {
+          await loadSavedBacktests();
+        }
+      } catch (_) {}
+    }
+
+    async function loadSavedBacktests() {
+      const tbody = document.getElementById('saved-backtests-table');
+      try {
+        const res = await fetch('/api/backtests', { headers: getAuthHeaders() });
+        const data = await res.json();
+        const items = data.backtests || [];
+        if (items.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#787b86;">No saved backtests yet. Click "Run & Save Backtest".</td></tr>';
+          return;
+        }
+        tbody.innerHTML = items.map(b => `
+          <tr>
+            <td>#${b.id}</td>
+            <td><strong>${b.symbol}</strong></td>
+            <td>${b.strategy}</td>
+            <td>${b.win_rate}%</td>
+            <td>${b.profit_factor}</td>
+            <td style="color:${b.net_pnl >= 0 ? '#34d399' : '#f87171'};">$${b.net_pnl}</td>
+            <td>${b.trades_count}</td>
+            <td>${b.created_at}</td>
+            <td><button class="danger" onclick="deleteBacktest(${b.id})">Delete</button></td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#f87171;">Could not load backtests</td></tr>';
+      }
+    }
+
+    async function deleteBacktest(id) {
+      try {
+        const res = await fetch(`/api/backtests/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+          await loadSavedBacktests();
+        }
+      } catch (_) {}
+    }
+
+    // --- Authentication UI Logic ---
+    function openAuthModal() {
+      document.getElementById('auth-modal').style.display = 'flex';
+    }
+
+    function closeAuthModal() {
+      document.getElementById('auth-modal').style.display = 'none';
+      document.getElementById('auth-error').innerText = '';
+    }
+
+    function switchAuthMode(mode) {
+      authMode = mode;
+      document.getElementById('tab-login').classList.toggle('active', mode === 'login');
+      document.getElementById('tab-signup').classList.toggle('active', mode === 'signup');
+      document.getElementById('auth-submit-btn').innerText = mode === 'login' ? 'Log In' : 'Create Account';
+      document.getElementById('auth-error').innerText = '';
+    }
+
+    function updateAuthUI() {
+      const token = localStorage.getItem('pulse_token');
+      const user = localStorage.getItem('pulse_user');
+      const userLabel = document.getElementById('auth-user-label');
+      const openBtn = document.getElementById('auth-open-btn');
+      const logoutBtn = document.getElementById('auth-logout-btn');
+
+      if (token && user) {
+        userLabel.innerText = `Signed in: ${user}`;
+        userLabel.style.display = 'inline';
+        openBtn.style.display = 'none';
+        logoutBtn.style.display = 'inline-block';
+      } else {
+        userLabel.style.display = 'none';
+        openBtn.style.display = 'inline-block';
+        logoutBtn.style.display = 'none';
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem('pulse_token');
+      localStorage.removeItem('pulse_user');
+      updateAuthUI();
+      loadSavedBacktests();
+    }
+
+    async function submitAuth() {
+      const errorEl = document.getElementById('auth-error');
+      if (errorEl) errorEl.innerText = '';
+
+      const username = document.getElementById('auth-username').value;
+      const password = document.getElementById('auth-password').value;
+      const endpoint = authMode === 'login' ? '/api/login' : '/api/signup';
+
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: username, username, password }),
+        });
+
+        const rawText = await res.text();
+        let data = {};
+        try {
+          data = rawText ? JSON.parse(rawText) : {};
+        } catch (_) {
+          data = { detail: rawText || 'Server error' };
+        }
+
+        if (!res.ok) {
+          let errMsg = 'Authentication failed';
+          if (typeof data.detail === 'string') {
+            errMsg = data.detail;
+          } else if (Array.isArray(data.detail) && data.detail.length > 0) {
+            errMsg = data.detail.map(e => e.msg || JSON.stringify(e)).join(', ');
+          } else if (data.detail && typeof data.detail === 'object') {
+            errMsg = JSON.stringify(data.detail);
+          }
+          if (errorEl) errorEl.innerText = errMsg;
+          return;
+        }
+
+        localStorage.setItem('pulse_token', data.access_token);
+        localStorage.setItem('pulse_user', data.username);
+        closeAuthModal();
+        updateAuthUI();
+        loadSavedBacktests();
+      } catch (err) {
+        if (errorEl) errorEl.innerText = 'Network error: ' + err.message;
+      }
+    }
+
+    // --- Boot ---
+    initChart();
+    loadHistory();
+    connectMarketStream();
+    scanSignals();
+    updateAuthUI();
+    loadSavedBacktests();
+  </script>
+</body>
+</html>
